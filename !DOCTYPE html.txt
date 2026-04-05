@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>B-Roll Finder Pro</title>
+<style>
+* { box-sizing: border-box; margin:0; padding:0; font-family:'Segoe UI',sans-serif;}
+body { background:#0f172a; color:white; padding:20px;}
+.header { text-align:center; margin-top:40px; margin-bottom:20px;}
+.header h1 { color:#38bdf8; font-size:2.5rem; margin-bottom:5px;}
+.search-container { display:flex; justify-content:center; gap:10px; margin-bottom:20px; flex-wrap:wrap;}
+input[type="text"] { padding:12px; border-radius:8px; border:none; width:250px; background:#1e293b; color:white;}
+select, button { padding:12px; border-radius:8px; border:none; font-weight:bold; cursor:pointer;}
+select { background:#38bdf8; color:#0f172a;}
+button { background:#2563eb; color:white; transition:0.3s;}
+button:hover { background:#1d4ed8;}
+.categories { text-align:center; margin-bottom:20px; }
+.categories button { margin:5px; background:#10b981; color:white; }
+.categories button:hover { background:#059669; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:15px; padding:10px;}
+.card { background:#1e293b; border-radius:10px; overflow:hidden; position:relative;}
+.card img, .card video { width:100%; height:180px; object-fit:cover;}
+.download-btn { display:block; text-align:center; padding:8px; background:#10b981; color:white; text-decoration:none; font-weight:bold; }
+.download-btn:hover { background:#059669; }
+.screenshot-section { text-align:center; margin:20px 0;}
+/* Load More Button Style */
+.load-more-container { text-align: center; margin: 30px 0; display: none; }
+.load-more-btn { background: #f59e0b; padding: 15px 30px; font-size: 16px; }
+.load-more-btn:hover { background: #d97706; }
+</style>
+</head>
+<body>
+<div class="header">
+    <h1>B-Roll Finder Pro 🎬</h1>
+    <p>Find the perfect stock footage & photos instantly</p>
+</div>
+<!-- Search -->
+<div class="search-container">
+    <input type="text" id="searchInput" placeholder="Search for cinematic, drone, tech...">
+    <select id="mediaType">
+        <option value="video">Videos</option>
+        <option value="photo">Photos</option>
+    </select>
+    <button onclick="startSearch()">Search</button>
+</div>
+<!-- Categories -->
+<div class="categories">
+    <button onclick="categorySearch('Cinematic')">Cinematic</button>
+    <button onclick="categorySearch('Drone')">Drone</button>
+    <button onclick="categorySearch('Neon')">Neon Lights</button>
+    <button onclick="categorySearch('Tech')">Tech</button>
+</div>
+<!-- Screenshot Upload -->
+<div class="screenshot-section">
+    <h3 style="color:#38bdf8;">Upload Screenshot to Match Color 🎨</h3>
+    <input type="file" id="screenshotInput" accept="image/*">
+    <div id="uploadedImage" style="margin-top:15px;"></div>
+</div>
+<!-- Results Grid -->
+<div class="grid" id="resultsGrid"></div>
+<!-- Load More Button -->
+<div class="load-more-container" id="loadMoreContainer">
+    <button class="load-more-btn" onclick="loadMore()">⬇️ Load More Videos</button>
+</div>
+<script>
+// Tomar API Key
+const API_KEY = "RRnDbdcBh5TlcvwNkYdZNNqRB2KGcZUCwyVF8HjxPgcxXwwOrpXdkJXQ";
+
+let currentPage = 1;
+let currentQuery = '';
+let currentType = 'video';
+
+// Category quick search
+function categorySearch(cat){
+    document.getElementById('searchInput').value = cat;
+    startSearch();
+}
+
+// Start fresh search
+function startSearch() {
+    currentPage = 1;
+    currentQuery = document.getElementById('searchInput').value.trim();
+    currentType = document.getElementById('mediaType').value;
+    
+    if(!currentQuery) return alert('Please enter a search term!');
+    
+    document.getElementById('resultsGrid').innerHTML = "<p style='text-align:center; width:100%;'>Searching...</p>";
+    document.getElementById('loadMoreContainer').style.display = 'none';
+    
+    fetchMedia();
+}
+
+// Load more button function
+function loadMore() {
+    currentPage++;
+    fetchMedia(true);
+}
+
+// Core fetch function
+async function fetchMedia(isAppending = false){
+    const grid = document.getElementById('resultsGrid');
+    
+    let url = currentType === 'video'
+        ? `https://api.pexels.com/videos/search?query=${currentQuery}&per_page=12&page=${currentPage}`
+        : `https://api.pexels.com/v1/search?query=${currentQuery}&per_page=12&page=${currentPage}`;
+    
+    try {
+        const res = await fetch(url, { headers: { Authorization: API_KEY } });
+        const data = await res.json();
+        
+        if(!isAppending) grid.innerHTML = ''; // Clear loading text for new search
+        
+        let items = currentType === 'video' ? data.videos : data.photos;
+        
+        if(items.length === 0 && !isAppending){ 
+            grid.innerHTML = "<p style='text-align:center; width:100%;'>No results found!</p>"; 
+            return;
+        }
+
+        items.forEach(item => {
+            const card = document.createElement('div'); 
+            card.className = 'card';
+            
+            if(currentType === 'video'){
+                const videoLink = item.video_files.find(v => v.quality === 'hd')?.link || item.video_files[0].link;
+                card.innerHTML = `<video src="${videoLink}" muted loop onmouseover="this.play()" onmouseout="this.pause()"></video>
+                <a href="${videoLink}" target="_blank" class="download-btn">Download Video</a>`;
+            } else {
+                card.innerHTML = `<img src="${item.src.large}" alt="${item.alt}">
+                <a href="${item.src.original}" target="_blank" class="download-btn">Download Photo</a>`;
+            }
+            
+            grid.appendChild(card);
+        });
+
+        // Show "Load More" button if we got results
+        if(items.length > 0) {
+            document.getElementById('loadMoreContainer').style.display = 'block';
+        } else {
+            document.getElementById('loadMoreContainer').style.display = 'none';
+        }
+
+    } catch(err) {
+        console.error(err);
+        grid.innerHTML = "<p style='text-align:center; width:100%;'>Error fetching data. Check your connection.</p>";
+    }
+}
+
+// Screenshot Upload Preview
+document.getElementById('screenshotInput').addEventListener('change', function(e){
+    const file = e.target.files[0];
+    if(file){
+        const reader = new FileReader();
+        reader.onload = function(event){
+            document.getElementById('uploadedImage').innerHTML = `
+                <img src="${event.target.result}" style="max-width:300px; border-radius:10px; box-shadow:0 0 10px #38bdf8;">
+                <p style="color:#38bdf8; margin-top:10px;">Now search keywords matching this image's vibe!</p>
+            `;
+        }
+        reader.readAsDataURL(file);
+    }
+});
+</script>
+</body>
+</html>
